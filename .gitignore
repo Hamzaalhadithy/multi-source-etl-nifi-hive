@@ -1,0 +1,14 @@
+# Local guide (excluded per user request)
+GUIDE.md
+
+# Maven build outputs
+hive-dashboard/target/
+*.jar
+*.war
+*.log
+
+# IDE & OS files
+.idea/
+.vscode/
+*.iml
+.DS_Store

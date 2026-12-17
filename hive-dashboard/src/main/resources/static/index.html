@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SWE 307 · Project 5 — Hive Analytics Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(16, 185, 129, 0.14), transparent),
+        radial-gradient(ellipse 60% 40% at 90% 10%, rgba(56, 189, 248, 0.08), transparent),
+        #020617;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+    }
+    .spin {
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body class="text-slate-100 min-h-screen antialiased selection:bg-emerald-500/30">
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 text-slate-950 font-extrabold text-lg">
+          H
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">HiveQL Analytics Console</h1>
+            <span class="px-2 py-0.5 text-[11px] font-mono font-semibold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              big25 · JSON/HDFS
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">SWE 307 Project 5 · MongoDB + MySQL → Apache NiFi → Hadoop HDFS → Apache Hive 4.2</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Hive Connection Pill -->
+        <div id="statusPill" class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900/80 text-xs">
+          <span id="statusDot" class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="statusText" class="text-slate-300 font-medium">Connecting to HiveServer2…</span>
+        </div>
+
+        <!-- Total Time Pill -->
+        <div id="totalTimePill" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-800 bg-slate-900/80 text-xs font-mono text-slate-300">
+          <span class="text-slate-500">Total:</span>
+          <span id="totalTimeVal" class="text-cyan-300 font-semibold">—</span>
+        </div>
+
+        <!-- Replay All Button -->
+        <button id="replayAllBtn" onclick="replayAll()" class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98] text-slate-950 font-semibold text-xs transition shadow-lg shadow-emerald-500/20 disabled:opacity-50">
+          <svg id="replayAllIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Replay All</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+
+    <!-- KPI Summary Row -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-5">
+      <!-- KPI 1 -->
+      <div class="glass rounded-2xl border border-slate-800/80 p-5 relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-bl-full pointer-events-none"></div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Food / Appliances Leader</span>
+          <span id="kpi1Time" class="text-[11px] font-mono text-slate-400">—</span>
+        </div>
+        <div id="kpi1Value" class="mt-3 text-2xl font-extrabold text-white">Loading…</div>
+        <div id="kpi1Sub" class="mt-1 text-xs text-slate-400">Running HiveQL JOIN…</div>
+      </div>
+
+      <!-- KPI 2 -->
+      <div class="glass rounded-2xl border border-slate-800/80 p-5 relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-24 h-24 bg-cyan-500/10 rounded-bl-full pointer-events-none"></div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-cyan-400">Most Purchases (Dept)</span>
+          <span id="kpi2Time" class="text-[11px] font-mono text-slate-400">—</span>
+        </div>
+        <div id="kpi2Value" class="mt-3 text-2xl font-extrabold text-white">Loading…</div>
+        <div id="kpi2Sub" class="mt-1 text-xs text-slate-400">Running HiveQL JOIN…</div>
+      </div>
+
+      <!-- KPI 3 -->
+      <div class="glass rounded-2xl border border-slate-800/80 p-5 relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-24 h-24 bg-amber-500/10 rounded-bl-full pointer-events-none"></div>
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Highest Spender</span>
+          <span id="kpi3Time" class="text-[11px] font-mono text-slate-400">—</span>
+        </div>
+        <div id="kpi3Value" class="mt-3 text-2xl font-extrabold text-white">Loading…</div>
+        <div id="kpi3Sub" class="mt-1 text-xs text-slate-400">Running HiveQL JOIN…</div>
+      </div>
+    </section>
+
+    <!-- Required Analytical Queries (Req g-1, g-2, g-3) -->
+    <section class="space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white">Required Analytical Queries (HiveQL JOINs)</h2>
+          <p class="text-xs text-slate-400">Executed live against HiveServer2 (`big25`) over JSON files stored in HDFS</p>
+        </div>
+      </div>
+
+      <!-- Query 1 Card (Full width) -->
+      <div class="glass rounded-2xl border border-slate-800/80 overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-xs font-bold">Q1</span>
+            <div>
+              <h3 class="text-sm font-semibold text-white">Who (with name) spends how much for food or appliances?</h3>
+              <p class="text-xs text-slate-400">Joins MySQL <code class="text-slate-300">emp</code> + MongoDB <code class="text-slate-300">expense</code></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="q1Time" class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 font-mono text-xs text-cyan-300">—</span>
+            <button onclick="toggleSql('q1Sql')" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 transition">SQL</button>
+            <button onclick="runAnalytical('q1')" id="q1Btn" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+              Replay
+            </button>
+          </div>
+        </div>
+        <pre id="q1Sql" class="hidden px-5 py-3 bg-slate-950/90 border-b border-slate-800/80 text-xs font-mono text-emerald-300 overflow-x-auto"></pre>
+        <div id="q1Body" class="p-5 overflow-x-auto text-sm text-slate-400">Waiting to execute…</div>
+      </div>
+
+      <!-- Query 2 & Query 3 Side by Side -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Query 2 Card -->
+        <div class="glass rounded-2xl border border-slate-800/80 overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="px-2.5 py-1 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-mono text-xs font-bold">Q2</span>
+              <div>
+                <h3 class="text-sm font-semibold text-white">Which department made the most purchases?</h3>
+                <p class="text-xs text-slate-400">Joins <code class="text-slate-300">dept</code> + <code class="text-slate-300">emp</code> + <code class="text-slate-300">expense</code></p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="q2Time" class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 font-mono text-xs text-cyan-300">—</span>
+              <button onclick="toggleSql('q2Sql')" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 transition">SQL</button>
+              <button onclick="runAnalytical('q2')" id="q2Btn" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                Replay
+              </button>
+            </div>
+          </div>
+          <pre id="q2Sql" class="hidden px-5 py-3 bg-slate-950/90 border-b border-slate-800/80 text-xs font-mono text-cyan-300 overflow-x-auto"></pre>
+          <div id="q2Body" class="p-5 overflow-x-auto text-sm text-slate-400 flex-1">Waiting to execute…</div>
+        </div>
+
+        <!-- Query 3 Card -->
+        <div class="glass rounded-2xl border border-slate-800/80 overflow-hidden flex flex-col">
+          <div class="px-5 py-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono text-xs font-bold">Q3</span>
+              <div>
+                <h3 class="text-sm font-semibold text-white">Who spent the most?</h3>
+                <p class="text-xs text-slate-400">Top 5 spenders across <code class="text-slate-300">emp</code> + <code class="text-slate-300">dept</code> + <code class="text-slate-300">expense</code></p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="q3Time" class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 font-mono text-xs text-cyan-300">—</span>
+              <button onclick="toggleSql('q3Sql')" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-mono text-slate-300 transition">SQL</button>
+              <button onclick="runAnalytical('q3')" id="q3Btn" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                Replay
+              </button>
+            </div>
+          </div>
+          <pre id="q3Sql" class="hidden px-5 py-3 bg-slate-950/90 border-b border-slate-800/80 text-xs font-mono text-amber-300 overflow-x-auto"></pre>
+          <div id="q3Body" class="p-5 overflow-x-auto text-sm text-slate-400 flex-1">Waiting to execute…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live HiveQL Workbench -->
+    <section class="glass rounded-2xl border border-slate-800/80 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-white flex items-center gap-2">
+            <span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span>
+            Live HiveQL Workbench
+          </h2>
+          <p class="text-xs text-slate-400">Write and run any HiveQL query directly against <code class="text-slate-300">jdbc:hive2://localhost:10000/big25</code> · Press <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">Ctrl+Enter</kbd></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="customTime" class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 font-mono text-xs text-cyan-300">Ready</span>
+          <button id="runCustomBtn" onclick="runCustomQuery()" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition shadow-md shadow-cyan-500/20">
+            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            Run HiveQL
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick Presets -->
+      <div class="px-5 py-2.5 bg-slate-900/60 border-b border-slate-800/80 flex flex-wrap items-center gap-2">
+        <span class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mr-1">Presets:</span>
+        <button onclick="setPreset('SHOW TABLES')" class="px-2.5 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 text-xs font-mono text-slate-300 transition">SHOW TABLES</button>
+        <button onclick="setPreset('SHOW CREATE TABLE expense')" class="px-2.5 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 text-xs font-mono text-slate-300 transition">SHOW CREATE TABLE expense</button>
+        <button onclick="setPreset('DESCRIBE emp')" class="px-2.5 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 text-xs font-mono text-slate-300 transition">DESCRIBE emp</button>
+        <button onclick="setPreset('DESCRIBE expense')" class="px-2.5 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 text-xs font-mono text-slate-300 transition">DESCRIBE expense</button>
+        <button onclick="setPreset('SELECT e.ename, d.dname, e.sal FROM emp e JOIN dept d ON e.deptno = d.deptno ORDER BY e.sal DESC')" class="px-2.5 py-1 rounded-md bg-slate-800/90 hover:bg-slate-700 text-xs font-mono text-slate-300 transition">Emp + Dept Join</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <textarea id="customSqlInput" rows="4" spellcheck="false"
+          class="w-full rounded-xl bg-slate-950 border border-slate-800 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/40 outline-none p-4 font-mono text-xs sm:text-sm text-emerald-300 placeholder-slate-600 resize-y"
+          placeholder="SELECT * FROM emp LIMIT 10;">SHOW CREATE TABLE expense</textarea>
+        <div id="customOutput" class="overflow-x-auto text-sm text-slate-400">Click <strong class="text-slate-200">Run HiveQL</strong> or pick a preset above.</div>
+      </div>
+    </section>
+
+    <!-- Raw Data Explorer Tabs -->
+    <section class="glass rounded-2xl border border-slate-800/80 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-bold text-white mr-3">Hive Tables Explorer</h2>
+          <button onclick="selectTable('emp')" id="tab-emp" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition">emp</button>
+          <button onclick="selectTable('dept')" id="tab-dept" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white transition">dept</button>
+          <button onclick="selectTable('expense')" id="tab-expense" class="px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white transition">expense</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="tableMeta" class="px-2.5 py-1 rounded-md bg-slate-900 border border-slate-800 font-mono text-xs text-slate-300">—</span>
+          <button onclick="loadTable(activeTable)" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            Replay
+          </button>
+        </div>
+      </div>
+      <div id="tableBody" class="p-5 overflow-x-auto max-h-[420px] overflow-y-auto text-sm text-slate-400">Loading table…</div>
+    </section>
+
+  </main>
+
+  <script>
+    let activeTable = 'emp';
+    const timings = { q1: 0, q2: 0, q3: 0 };
+
+    function fmtMs(ms) {
+      if (ms == null) return '—';
+      return ms >= 1000 ? `${(ms / 1000).toFixed(2)}s (${ms} ms)` : `${ms} ms`;
+    }
+
+    function fmtMoney(val) {
+      const n = Number(val);
+      return isNaN(n) ? val : '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function updateTotalTime() {
+      const total = timings.q1 + timings.q2 + timings.q3;
+      document.getElementById('totalTimeVal').textContent = fmtMs(total);
+    }
+
+    function toggleSql(id) {
+      document.getElementById(id).classList.toggle('hidden');
+    }
+
+    function setPreset(sql) {
+      document.getElementById('customSqlInput').value = sql;
+      runCustomQuery();
+    }
+
+    function renderLoading(elId, msg = 'Executing HiveQL on Hadoop…') {
+      document.getElementById(elId).innerHTML = `
+        <div class="flex items-center gap-3 py-6 text-slate-400">
+          <svg class="w-5 h-5 text-emerald-400 spin" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+          </svg>
+          <span class="text-xs font-mono">${msg}</span>
+        </div>`;
+    }
+
+    function renderTable(data, opts = {}) {
+      if (!data.success) {
+        return `<div class="rounded-xl border border-rose-500/40 bg-rose-950/40 p-4 text-xs font-mono text-rose-300 whitespace-pre-wrap">${escapeHtml(data.error || 'Query failed')}</div>`;
+      }
+      if (!data.rows || data.rows.length === 0) {
+        return `<div class="py-4 text-xs font-mono text-slate-400">Query succeeded · 0 rows returned (${fmtMs(data.durationMs)}).</div>`;
+      }
+
+      const maxSpend = opts.barCol
+        ? Math.max(...data.rows.map(r => Number(r[opts.barCol]) || 0), 1)
+        : 1;
+
+      const headerCells = data.columns.map(c =>
+        `<th class="px-3.5 py-2.5 text-left text-[11px] font-mono font-semibold uppercase tracking-wider text-slate-400 bg-slate-900/80 border-b border-slate-800 whitespace-nowrap">${escapeHtml(c)}</th>`
+      ).join('');
+
+      const bodyRows = data.rows.map((row, idx) => {
+        const highlight = opts.highlightFirst && idx === 0 ? 'bg-emerald-500/10' : 'hover:bg-slate-800/40';
+        const cells = data.columns.map(c => {
+          let val = row[c];
+          if (val === null || val === undefined) {
+            return `<td class="px-3.5 py-2.5 text-xs font-mono text-slate-600 border-b border-slate-800/60">NULL</td>`;
+          }
+          if (c === 'category' || c === 'type') {
+            const lower = String(val).toLowerCase();
+            const pill = lower === 'food'
+              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+              : lower === 'appliances'
+              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+              : 'bg-slate-800 text-slate-300 border-slate-700';
+            return `<td class="px-3.5 py-2.5 border-b border-slate-800/60"><span class="px-2 py-0.5 rounded-full text-[11px] font-mono border ${pill}">${escapeHtml(val)}</span></td>`;
+          }
+          if (opts.barCol && c === opts.barCol) {
+            const pct = Math.max(4, Math.round((Number(val) / maxSpend) * 100));
+            return `<td class="px-3.5 py-2.5 border-b border-slate-800/60 min-w-[160px]">
+              <div class="flex items-center justify-between gap-2 text-xs font-mono font-semibold text-white mb-1">
+                <span>${fmtMoney(val)}</span>
+              </div>
+              <div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400" style="width:${pct}%"></div>
+              </div>
+            </td>`;
+          }
+          if (c === 'total_spent' || c === 'sal' || c === 'payment' || c === 'amount') {
+            return `<td class="px-3.5 py-2.5 text-xs font-mono font-semibold text-emerald-300 border-b border-slate-800/60 whitespace-nowrap">${fmtMoney(val)}</td>`;
+          }
+          return `<td class="px-3.5 py-2.5 text-xs font-mono text-slate-200 border-b border-slate-800/60 whitespace-nowrap">${escapeHtml(String(val))}</td>`;
+        }).join('');
+        return `<tr class="${highlight} transition">${cells}</tr>`;
+      }).join('');
+
+      return `
+        <div class="rounded-xl border border-slate-800/80 overflow-hidden">
+          <table class="w-full border-collapse">
+            <thead><tr>${headerCells}</tr></thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        </div>
+        <div class="mt-2.5 flex items-center justify-between text-[11px] font-mono text-slate-500">
+          <span>${data.rowCount} row${data.rowCount === 1 ? '' : 's'} returned</span>
+          <span>Executed at ${data.executedAt} · ${fmtMs(data.durationMs)}</span>
+        </div>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    async function loadStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        const dot = document.getElementById('statusDot');
+        const text = document.getElementById('statusText');
+        if (data.connected) {
+          dot.className = 'h-2 w-2 rounded-full bg-emerald-400';
+          text.textContent = `HiveServer2 Connected · ${data.expenseSchema}`;
+        } else {
+          dot.className = 'h-2 w-2 rounded-full bg-rose-500';
+          text.textContent = 'HiveServer2 Offline';
+        }
+      } catch (e) {
+        document.getElementById('statusDot').className = 'h-2 w-2 rounded-full bg-rose-500';
+        document.getElementById('statusText').textContent = 'Backend Unreachable';
+      }
+    }
+
+    async function runAnalytical(which) {
+      const cfg = {
+        q1: { url: '/api/queries/food-appliances', body: 'q1Body', time: 'q1Time', sql: 'q1Sql', opts: { barCol: 'total_spent' } },
+        q2: { url: '/api/queries/top-department',  body: 'q2Body', time: 'q2Time', sql: 'q2Sql', opts: { highlightFirst: true } },
+        q3: { url: '/api/queries/top-spender',     body: 'q3Body', time: 'q3Time', sql: 'q3Sql', opts: { highlightFirst: true, barCol: 'total_spent' } },
+      }[which];
+
+      renderLoading(cfg.body);
+      document.getElementById(cfg.time).textContent = 'Running…';
+
+      const res = await fetch(cfg.url);
+      const data = await res.json();
+
+      timings[which] = data.durationMs || 0;
+      updateTotalTime();
+
+      document.getElementById(cfg.time).textContent = fmtMs(data.durationMs);
+      document.getElementById(cfg.sql).textContent = data.sql || '';
+      document.getElementById(cfg.body).innerHTML = renderTable(data, cfg.opts);
+
+      // Update KPI cards
+      if (data.success && data.rows && data.rows.length > 0) {
+        const top = data.rows[0];
+        if (which === 'q1') {
+          document.getElementById('kpi1Time').textContent = fmtMs(data.durationMs);
+          document.getElementById('kpi1Value').textContent = `${top.ename} · ${fmtMoney(top.total_spent)}`;
+          document.getElementById('kpi1Sub').textContent = `Top category: ${top.category} (${data.rowCount} employee/category totals)`;
+        } else if (which === 'q2') {
+          document.getElementById('kpi2Time').textContent = fmtMs(data.durationMs);
+          document.getElementById('kpi2Value').textContent = `${top.dname} (${top.num_purchases})`;
+          document.getElementById('kpi2Sub').textContent = `${top.loc} · Total spend ${fmtMoney(top.total_spent)}`;
+        } else if (which === 'q3') {
+          document.getElementById('kpi3Time').textContent = fmtMs(data.durationMs);
+          document.getElementById('kpi3Value').textContent = `${top.ename} · ${fmtMoney(top.total_spent)}`;
+          document.getElementById('kpi3Sub').textContent = `${top.job} (${top.dname}) · ${top.num_purchases} purchases`;
+        }
+      }
+    }
+
+    async function runCustomQuery() {
+      const sql = document.getElementById('customSqlInput').value;
+      renderLoading('customOutput', 'Running custom HiveQL query…');
+      document.getElementById('customTime').textContent = 'Running…';
+
+      const res = await fetch('/api/query', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sql }),
+      });
+      const data = await res.json();
+      document.getElementById('customTime').textContent = fmtMs(data.durationMs);
+      document.getElementById('customOutput').innerHTML = renderTable(data);
+    }
+
+    function selectTable(name) {
+      activeTable = name;
+      ['emp', 'dept', 'expense'].forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        if (t === name) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-slate-900 text-slate-400 border border-slate-800 hover:text-white transition';
+        }
+      });
+      loadTable(name);
+    }
+
+    async function loadTable(name) {
+      renderLoading('tableBody', `Loading big25.${name}…`);
+      document.getElementById('tableMeta').textContent = 'Loading…';
+      const res = await fetch(`/api/tables/${name}`);
+      const data = await res.json();
+      document.getElementById('tableMeta').textContent = data.success
+        ? `${data.rowCount} rows · ${fmtMs(data.durationMs)}`
+        : 'Error';
+      document.getElementById('tableBody').innerHTML = renderTable(data);
+    }
+
+    async function replayAll() {
+      const btn = document.getElementById('replayAllBtn');
+      const icon = document.getElementById('replayAllIcon');
+      btn.disabled = true;
+      icon.classList.add('spin');
+      try {
+        await loadStatus();
+        await loadTable(activeTable);
+        // Run analytical queries sequentially so local-MR HiveServer2 heap stays happy
+        await runAnalytical('q1');
+        await runAnalytical('q2');
+        await runAnalytical('q3');
+      } finally {
+        btn.disabled = false;
+        icon.classList.remove('spin');
+      }
+    }
+
+    document.getElementById('customSqlInput').addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runCustomQuery();
+      }
+    });
+
+    // Boot sequence
+    replayAll();
+  </script>
+</body>
+</html>
